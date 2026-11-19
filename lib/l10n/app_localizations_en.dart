@@ -1672,4 +1672,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get creditCardStopSearchingDescription =>
       'Pauses reading credit card notifications. Your configured apps are kept.';
+
+  @override
+  String get creditCardPauseWeeklySummary => 'Pause weekly summary';
+
+  @override
+  String get creditCardPauseWeeklySummaryDescription =>
+      'Stops the Sunday notification with your card\'s remaining limit.';
 }

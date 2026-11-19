@@ -572,5 +572,7 @@
   "payDebtConfirmTitle": "Mark as paid?",
   "payDebtConfirmBody": "An expense of {amount} will be created for \"{description}\".",
   "creditCardStopSearching": "Stop searching",
-  "creditCardStopSearchingDescription": "Pauses reading credit card notifications. Your configured apps are kept."
+  "creditCardStopSearchingDescription": "Pauses reading credit card notifications. Your configured apps are kept.",
+  "creditCardPauseWeeklySummary": "Pause weekly summary",
+  "creditCardPauseWeeklySummaryDescription": "Stops the Sunday notification with your card's remaining limit."
 }

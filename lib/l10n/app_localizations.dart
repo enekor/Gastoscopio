@@ -3127,6 +3127,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Pausa la lectura de notificaciones de la tarjeta de crédito. Las apps configuradas se conservan.'**
   String get creditCardStopSearchingDescription;
+
+  /// No description provided for @creditCardPauseWeeklySummary.
+  ///
+  /// In es, this message translates to:
+  /// **'Pausar resumen semanal'**
+  String get creditCardPauseWeeklySummary;
+
+  /// No description provided for @creditCardPauseWeeklySummaryDescription.
+  ///
+  /// In es, this message translates to:
+  /// **'No envía la notificación de los domingos con el límite restante de la tarjeta.'**
+  String get creditCardPauseWeeklySummaryDescription;
 }
 
 class _AppLocalizationsDelegate
