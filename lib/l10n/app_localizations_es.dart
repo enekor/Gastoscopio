@@ -1684,4 +1684,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get creditCardStopSearchingDescription =>
       'Pausa la lectura de notificaciones de la tarjeta de crédito. Las apps configuradas se conservan.';
+
+  @override
+  String get creditCardPauseWeeklySummary => 'Pausar resumen semanal';
+
+  @override
+  String get creditCardPauseWeeklySummaryDescription =>
+      'No envía la notificación de los domingos con el límite restante de la tarjeta.';
 }

@@ -112,7 +112,8 @@ enum SharedPreferencesKeys {
   notificationBannerDismissed('notification_banner_dismissed'),
   // Read natively by TransactionNotificationListener.kt as
   // "flutter.credit_card_notifications_paused": keep both names in sync.
-  creditCardNotificationsPaused('credit_card_notifications_paused');
+  creditCardNotificationsPaused('credit_card_notifications_paused'),
+  creditCardWeeklySummaryPaused('credit_card_weekly_summary_paused');
 
   final String value;
   const SharedPreferencesKeys(this.value);

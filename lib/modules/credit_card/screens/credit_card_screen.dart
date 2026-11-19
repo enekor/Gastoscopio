@@ -1,3 +1,4 @@
+import 'package:cashly/data/services/background_task_service.dart';
 import 'package:cashly/common/month_names.dart';
 import 'package:cashly/data/services/login_service.dart';
 import 'package:cashly/data/services/shared_preferences_service.dart';
@@ -371,6 +372,8 @@ class _CreditCardScreenState extends State<CreditCardScreen> {
     final currentDefaultLimit = await _service.getDefaultLimit();
     bool capturePaused =
         await NotificationCaptureService().isCreditCapturePaused();
+    bool weeklySummaryPaused =
+        await BackgroundTaskService().isWeeklySummaryPaused();
 
     if (!mounted) return;
 
@@ -465,6 +468,22 @@ class _CreditCardScreenState extends State<CreditCardScreen> {
                     setDialogState(() => capturePaused = value);
                     await NotificationCaptureService()
                         .setCreditCapturePaused(value);
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.event_busy_outlined),
+                  title: Text(
+                    AppLocalizations.of(context)!.creditCardPauseWeeklySummary,
+                  ),
+                  subtitle: Text(
+                    AppLocalizations.of(context)!
+                        .creditCardPauseWeeklySummaryDescription,
+                  ),
+                  value: weeklySummaryPaused,
+                  onChanged: (value) async {
+                    setDialogState(() => weeklySummaryPaused = value);
+                    await BackgroundTaskService().setWeeklySummaryPaused(value);
                   },
                 ),
               ],

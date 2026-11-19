@@ -1,3 +1,4 @@
+import 'package:cashly/data/services/background_task_service.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -51,6 +52,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   List<String> _allowedApps = [];
   List<String> _allowedAppsCredit = [];
   bool _creditCapturePaused = false;
+  bool _weeklySummaryPaused = false;
   final Map<String, String> _allowedAppNames = {};
   final Map<String, Uint8List> _allowedAppIcons = {};
 
@@ -253,6 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     final allowedCredit = await NotificationCaptureService().getAllowedCreditApps();
     final creditPaused =
         await NotificationCaptureService().isCreditCapturePaused();
+    final weeklyPaused = await BackgroundTaskService().isWeeklySummaryPaused();
     if (mounted) {
       setState(() {
         _notificationListenerEnabled = enabled ?? false;
@@ -260,6 +263,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
         _allowedApps = allowed;
         _allowedAppsCredit = allowedCredit;
         _creditCapturePaused = creditPaused;
+        _weeklySummaryPaused = weeklyPaused;
       });
       _resolveAllowedAppInfo();
     }
@@ -644,6 +648,19 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 onChanged: (value) async {
                   setState(() => _creditCapturePaused = value);
                   await NotificationCaptureService().setCreditCapturePaused(value);
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.event_busy_outlined),
+                title: Text(AppLocalizations.of(context)!.creditCardPauseWeeklySummary),
+                subtitle: Text(
+                  AppLocalizations.of(context)!.creditCardPauseWeeklySummaryDescription,
+                ),
+                value: _weeklySummaryPaused,
+                onChanged: (value) async {
+                  setState(() => _weeklySummaryPaused = value);
+                  await BackgroundTaskService().setWeeklySummaryPaused(value);
                 },
               ),
               const SizedBox(height: 12),

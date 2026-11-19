@@ -3,11 +3,22 @@ import 'package:cashly/data/services/shared_preferences_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Esta función debe ser de nivel superior (top-level)
 @pragma('vm:entry-point')
 void backgroundNotificationTask() async {
   try {
+    // 0. Si el usuario ha pausado el resumen semanal, no enviamos nada.
+    // Recargamos porque este isolate puede tener una caché antigua.
+    final sharedPrefs = await SharedPreferences.getInstance();
+    await sharedPrefs.reload();
+    if (sharedPrefs.getBool(
+            SharedPreferencesKeys.creditCardWeeklySummaryPaused.toString()) ??
+        false) {
+      return;
+    }
+
     // 1. Inicializar la base de datos
     await SqliteService().initializeDatabase();
     final db = SqliteService().db;
@@ -79,7 +90,34 @@ class BackgroundTaskService {
     await AndroidAlarmManager.initialize();
   }
 
+  /// Whether the Sunday credit card summary notification is paused.
+  Future<bool> isWeeklySummaryPaused() async {
+    return await SharedPreferencesService().getBoolValue(
+          SharedPreferencesKeys.creditCardWeeklySummaryPaused,
+        ) ??
+        false;
+  }
+
+  /// Pauses (cancels the alarm) or resumes (reschedules it) the Sunday
+  /// credit card summary notification.
+  Future<void> setWeeklySummaryPaused(bool paused) async {
+    await SharedPreferencesService().setBoolValue(
+      SharedPreferencesKeys.creditCardWeeklySummaryPaused,
+      paused,
+    );
+    if (paused) {
+      await AndroidAlarmManager.cancel(_alarmId);
+    } else {
+      await scheduleWeeklyCreditCardCheck();
+    }
+  }
+
   Future<void> scheduleWeeklyCreditCardCheck() async {
+    if (await isWeeklySummaryPaused()) {
+      await AndroidAlarmManager.cancel(_alarmId);
+      return;
+    }
+
     // Calculamos el retraso inicial hasta el próximo domingo al mediodía (aprox)
     final now = DateTime.now();
     int daysUntilSunday = DateTime.sunday - now.weekday;
