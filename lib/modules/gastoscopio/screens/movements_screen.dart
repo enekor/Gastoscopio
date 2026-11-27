@@ -977,12 +977,12 @@ class _MovementsScreenState extends State<MovementsScreen>
       direction: DismissDirection.endToStart,
       background: Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primary,
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(12),
         ),
       ),
       secondaryBackground: _buildSwipeBackground(
-        color: Theme.of(context).colorScheme.primary,
+        color: Colors.transparent,
         icon: Icons.more_horiz,
         label: AppLocalizations.of(context)!.edit,
         alignLeft: false,

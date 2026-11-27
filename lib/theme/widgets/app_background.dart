@@ -18,10 +18,19 @@ class AppBackground extends StatelessWidget {
     final glass = Theme.of(context).extension<AppGlass>()!;
     final hasImage = imagePath != null && imagePath!.isNotEmpty;
 
+    // Ambient glows (frosted themes) are layered as nested paint-only
+    // DecoratedBoxes so constraints still pass through untouched.
+    Widget withGlows(Widget c) {
+      for (final g in glass.ambientGlows.reversed) {
+        c = DecoratedBox(decoration: BoxDecoration(gradient: g), child: c);
+      }
+      return c;
+    }
+
     if (!hasImage) {
       return DecoratedBox(
         decoration: BoxDecoration(gradient: glass.backgroundGradient),
-        child: child,
+        child: withGlows(child),
       );
     }
 
@@ -44,7 +53,7 @@ class AppBackground extends StatelessWidget {
               child: Image.file(File(imagePath!), fit: BoxFit.cover),
             ),
           ),
-          Positioned.fill(child: child),
+          Positioned.fill(child: withGlows(child)),
         ],
       ),
     );

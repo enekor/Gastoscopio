@@ -11,54 +11,118 @@ class CustomTheme {
     };
   }
 
+  /// Nothing OS 5 "frosted glass" take on the Glyph theme: monochrome
+  /// palette, translucent lit-edge panels, Geist for UI text and Space Mono
+  /// (dot-matrix feel) reserved for big display numbers and headlines.
   static ThemeData _monochrome() {
     const scheme = ColorScheme.dark(
       primary: Color(0xFFFFFFFF),
       onPrimary: Color(0xFF000000),
-      primaryContainer: Color(0xFF2A2A2A),
-      onPrimaryContainer: Color(0xFFE2E2E2),
-      secondary: Color(0xFFC6C6C7),
-      onSecondary: Color(0xFF2F3131),
-      tertiary: Color(0xFFC6C6C6),
-      surface: Color(0xFF131313),
-      onSurface: Color(0xFFE2E2E2),
-      surfaceContainerLowest: Color(0xFF0E0E0E),
-      surfaceContainerLow: Color(0xFF1B1B1B),
-      surfaceContainer: Color(0xFF1F1F1F),
-      surfaceContainerHigh: Color(0xFF2A2A2A),
-      surfaceContainerHighest: Color(0xFF353535),
-      onSurfaceVariant: Color(0xFF9E9E9E),
-      outline: Color(0xFF333333),
-      outlineVariant: Color(0xFF262626),
-      error: Color(0xFFFF2A2A),
-      onError: Color(0xFF4A0002),
+      primaryContainer: Color(0xFF2C2C2E),
+      onPrimaryContainer: Color(0xFFF2F2F2),
+      secondary: Color(0xFFC7C7CC),
+      onSecondary: Color(0xFF1C1C1E),
+      tertiary: Color(0xFFD71921),
+      onTertiary: Color(0xFFFFFFFF),
+      surface: Color(0xFF0E0E0F),
+      onSurface: Color(0xFFF2F2F2),
+      surfaceContainerLowest: Color(0xFF0A0A0B),
+      surfaceContainerLow: Color(0xFF161618),
+      surfaceContainer: Color(0xFF1C1C1E),
+      surfaceContainerHigh: Color(0xFF262628),
+      surfaceContainerHighest: Color(0xFF313133),
+      onSurfaceVariant: Color(0xFFA1A1A6),
+      outline: Color(0xFF3A3A3C),
+      outlineVariant: Color(0xFF2A2A2C),
+      error: Color(0xFFD71921),
+      onError: Color(0xFFFFFFFF),
     );
-    final base =
-        _baseFrom(scheme, AppGlass.monochromeGlyph, const Color(0xFF000000));
+    const glass = AppGlass.monochromeGlyph;
+    final base = _baseFrom(scheme, glass, const Color(0xFF000000));
 
-    // Body text uses Space Grotesk; display/headline/title/label use Space Mono
-    // to evoke the dot-matrix / LED aesthetic of the Monochrome Glyph design.
-    const bodyFont = 'Space Grotesk';
+    const bodyFont = 'Geist';
     const monoFont = 'Space Mono';
-    final grotesk = base.textTheme.apply(fontFamily: bodyFont);
-    final textTheme = grotesk.copyWith(
-      displayLarge: grotesk.displayLarge?.copyWith(fontFamily: monoFont),
-      displayMedium: grotesk.displayMedium?.copyWith(fontFamily: monoFont),
-      displaySmall: grotesk.displaySmall?.copyWith(fontFamily: monoFont),
-      headlineLarge: grotesk.headlineLarge?.copyWith(fontFamily: monoFont),
-      headlineMedium: grotesk.headlineMedium?.copyWith(fontFamily: monoFont),
-      headlineSmall: grotesk.headlineSmall?.copyWith(fontFamily: monoFont),
-      titleLarge: grotesk.titleLarge?.copyWith(fontFamily: monoFont),
-      titleMedium: grotesk.titleMedium?.copyWith(fontFamily: monoFont),
-      titleSmall: grotesk.titleSmall?.copyWith(fontFamily: monoFont),
-      labelLarge: grotesk.labelLarge?.copyWith(fontFamily: monoFont),
-      labelMedium: grotesk.labelMedium?.copyWith(fontFamily: monoFont),
-      labelSmall: grotesk.labelSmall?.copyWith(fontFamily: monoFont),
+    final geist = base.textTheme.apply(fontFamily: bodyFont);
+    TextStyle? mono(TextStyle? s) =>
+        s?.copyWith(fontFamily: monoFont, letterSpacing: -0.5);
+    final textTheme = geist.copyWith(
+      displayLarge: mono(geist.displayLarge),
+      displayMedium: mono(geist.displayMedium),
+      displaySmall: mono(geist.displaySmall),
+      headlineLarge: mono(geist.headlineLarge),
+      headlineMedium: mono(geist.headlineMedium),
+      headlineSmall: mono(geist.headlineSmall),
+      titleLarge: geist.titleLarge?.copyWith(letterSpacing: -0.3),
+      labelSmall: geist.labelSmall?.copyWith(letterSpacing: 0.8),
     );
+
+    // Frosted surfaces: translucent fills + hairline highlight borders.
+    const frostedSheet = Color(0xE6161618); // ~90% opaque smoked glass
+    final hairline = BorderSide(color: glass.glassBorder);
 
     return base.copyWith(
       textTheme: textTheme,
       primaryTextTheme: textTheme,
+      cardTheme: base.cardTheme.copyWith(
+        color: Color.alphaBlend(glass.glassFill, scheme.surface),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: frostedSheet,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(glass.cardRadius),
+          side: hairline,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: frostedSheet,
+        modalBackgroundColor: frostedSheet,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(glass.cardRadius)),
+          side: hairline,
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: frostedSheet,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: hairline,
+        ),
+      ),
+      snackBarTheme: base.snackBarTheme.copyWith(
+        backgroundColor: frostedSheet,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(glass.pillRadius),
+          side: hairline,
+        ),
+      ),
+      inputDecorationTheme: base.inputDecorationTheme.copyWith(
+        fillColor: glass.glassFill,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: hairline,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: hairline,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        ),
+      ),
+      chipTheme: base.chipTheme.copyWith(backgroundColor: glass.glassFill),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: Color(0xFFFFFFFF),
+        foregroundColor: Color(0xFF000000),
+        elevation: 0,
+        shape: CircleBorder(),
+      ),
     );
   }
 

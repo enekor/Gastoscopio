@@ -967,7 +967,7 @@ class _CreditCardScreenState extends State<CreditCardScreen> {
                 key: ValueKey('cc_${expense.id}_${expense.uuid}'),
                 background: Container(
                   decoration: BoxDecoration(
-                    color: scheme.primary.withOpacity(0.8),
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(glass.cardRadius),
                   ),
                   alignment: Alignment.centerRight,
