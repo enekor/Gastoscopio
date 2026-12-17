@@ -874,40 +874,22 @@ class _MovementsScreenState extends State<MovementsScreen>
     }
   }
 
-  void _selectCategory(BuildContext context, Set<String> existingCategories) {
+  Future<void> _selectCategory(BuildContext context, Set<String> existingCategories) async {
     final locale = AppLocalizations.of(context).localeName;
     final localizedTags = getTagList(locale);
     final allCategories = {...existingCategories, ...localizedTags}.toList()
       ..sort((a, b) => a.compareTo(b));
 
-    showModalBottomSheet(
-      showDragHandle: true,
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (BuildContext context) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.5,
-          minChildSize: 0.3,
-          maxChildSize: 0.85,
-          builder: (context, scrollController) {
-            return TagList(
-              tags: allCategories,
-              context: context,
-              scrollController: scrollController,
-              onTagSelected: (tag) {
-                setState(() {
-                  _selectedCategory = tag;
-                });
-                Navigator.pop(context);
-              },
-              selectedCategory: _selectedCategory,
-            );
-          },
-        );
-      },
+    final selected = await showTagPicker(
+      context,
+      tags: allCategories,
+      selected: _selectedCategory,
+      showAllOption: true,
     );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _selectedCategory = selected == kAllTagsOption ? null : selected;
+    });
   }
 
   Future<void> _createNewMovement() async {
@@ -1202,45 +1184,28 @@ class _MovementsScreenState extends State<MovementsScreen>
     final allCategories = {...existingCategories, ...localizedTags}.toList()
       ..sort((a, b) => a.compareTo(b));
 
-    await showModalBottomSheet(
-      showDragHandle: true,
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (BuildContext context) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.5,
-          minChildSize: 0.3,
-          maxChildSize: 0.85,
-          builder: (context, scrollController) {
-            return TagList(
-              scrollController: scrollController,
-              tags: allCategories,
-              context: context,
-              onTagSelected: (tag) async {
-                final updated = movement.copyWith(category: tag);
-                showDialog(context: context, barrierDismissible: false, builder: (context) => Center(child: Loading(context)));
-                // El usuario corrigió el tag: se aprende para futuras
-                // clasificaciones, por descripción y por comercio de origen.
-                if (tag != movement.category) {
-                  final classification = ClassificationService();
-                  await classification.learnTag([
-                    classification.merchantKeyFor(
-                        movement.description, learningLocale),
-                    await classification.merchantKeyForMovement(movement.id),
-                  ], tag);
-                }
-                await _financeService.updateMovement(updated);
-                Navigator.pop(context);
-                Navigator.pop(context);
-              },
-              selectedCategory: movement.category,
-            );
-          },
-        );
-      },
+    final tag = await showTagPicker(
+      context,
+      tags: allCategories,
+      selected: movement.category,
     );
+    if (tag == null || !context.mounted) return;
+    final updated = movement.copyWith(category: tag);
+    showDialog(context: context, barrierDismissible: false, builder: (context) => Center(child: Loading(context)));
+    try {
+      // El usuario corrigió el tag: se aprende para futuras
+      // clasificaciones, por descripción y por comercio de origen.
+      if (tag != movement.category) {
+        final classification = ClassificationService();
+        await classification.learnTag([
+          classification.merchantKeyFor(movement.description, learningLocale),
+          await classification.merchantKeyForMovement(movement.id),
+        ], tag);
+      }
+      await _financeService.updateMovement(updated);
+    } finally {
+      if (context.mounted) Navigator.pop(context);
+    }
   }
 
   Future<void> _showDatePicker(BuildContext context, MovementValue movement) async {
