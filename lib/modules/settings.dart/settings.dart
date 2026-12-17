@@ -999,6 +999,23 @@ class _InstalledAppsPickerState extends State<_InstalledAppsPicker> {
   String _searchQuery = '';
   bool _isLoading = true;
 
+  static const List<Map<String, String>> _preconfiguredApps = [
+    {'appName': 'BBVA', 'packageName': 'com.bbva.net'},
+    {'appName': 'Banco Santander', 'packageName': 'es.bancosantander.apps'},
+    {'appName': 'CaixaBank', 'packageName': 'es.lacaixa.android.and'},
+    {'appName': 'Banc Sabadell', 'packageName': 'com.bancsabadell.bsmobile'},
+    {'appName': 'ING', 'packageName': 'es.ing.direct'},
+    {'appName': 'Revolut', 'packageName': 'revolut.android'},
+    {'appName': 'N26', 'packageName': 'com.n26.android'},
+    {'appName': 'PayPal', 'packageName': 'com.paypal.android.p2pmobile'},
+    {'appName': 'Google Wallet', 'packageName': 'com.google.android.apps.walletnfcrel'},
+    {'appName': 'Bizum', 'packageName': 'es.bizum.app'},
+    {'appName': 'Unicaja', 'packageName': 'com.unicaja.movil'},
+    {'appName': 'Openbank', 'packageName': 'es.openbank.mobile'},
+    {'appName': 'Ibercaja', 'packageName': 'com.ibercaja.ibercajamovil'},
+    {'appName': 'Kutxabank', 'packageName': 'es.kutxabank.mobile'},
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -1016,13 +1033,17 @@ class _InstalledAppsPickerState extends State<_InstalledAppsPicker> {
       _apps = filtered;
       _isLoading = false;
     });
-    _loadIcons(filtered);
+
+    final allPkgs = <String>{
+      ..._preconfiguredApps.map((e) => e['packageName']!),
+      ...filtered.map((e) => e['packageName']!),
+    }.toList();
+    _loadIcons(allPkgs);
   }
 
-  Future<void> _loadIcons(List<Map<String, String>> apps) async {
+  Future<void> _loadIcons(List<String> packageNames) async {
     final service = NotificationCaptureService();
-    for (final app in apps) {
-      final pkg = app['packageName']!;
+    for (final pkg in packageNames) {
       try {
         final icon = await service.getAppIcon(pkg);
         if (mounted && icon != null) {
@@ -1032,10 +1053,26 @@ class _InstalledAppsPickerState extends State<_InstalledAppsPicker> {
     }
   }
 
-  List<Map<String, String>> get _filtered {
-    if (_searchQuery.isEmpty) return _apps;
+  List<Map<String, String>> get _filteredPreconfigured {
+    final preconfiguredUnallowed = _preconfiguredApps
+        .where((a) => !widget.alreadyAllowed.contains(a['packageName']))
+        .toList();
+    if (_searchQuery.isEmpty) return preconfiguredUnallowed;
     final q = _searchQuery.toLowerCase();
-    return _apps.where((a) {
+    return preconfiguredUnallowed.where((a) {
+      final name = (a['appName'] ?? '').toLowerCase();
+      final pkg = (a['packageName'] ?? '').toLowerCase();
+      return name.contains(q) || pkg.contains(q);
+    }).toList();
+  }
+
+  List<Map<String, String>> get _filteredSystem {
+    final preconfiguredPkgs = _preconfiguredApps.map((e) => e['packageName']).toSet();
+    final systemApps = _apps.where((a) => !preconfiguredPkgs.contains(a['packageName'])).toList();
+
+    if (_searchQuery.isEmpty) return systemApps;
+    final q = _searchQuery.toLowerCase();
+    return systemApps.where((a) {
       final name = (a['appName'] ?? '').toLowerCase();
       final pkg = (a['packageName'] ?? '').toLowerCase();
       return name.contains(q) || pkg.contains(q);
@@ -1096,41 +1133,148 @@ class _InstalledAppsPickerState extends State<_InstalledAppsPicker> {
               ),
             ),
             const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withAlpha(150),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, size: 18, color: theme.colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Nota: Debido a restricciones de Google Play, solo se muestran apps preconfiguradas o aquellas de las que ya se haya recibido al menos una notificación.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
-                  : ListView.builder(
-                      itemCount: _filtered.length,
-                      itemBuilder: (context, index) {
-                        final app = _filtered[index];
-                        final packageName = app['packageName']!;
-                        final appName = app['appName']!;
-                        final icon = _icons[packageName];
-                        return ListTile(
-                          leading: icon != null
-                              ? CircleAvatar(
-                                  backgroundImage: MemoryImage(icon),
-                                  radius: 18,
-                                )
-                              : CircleAvatar(
-                                  radius: 18,
-                                  child: Icon(
-                                    Icons.apps,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                    size: 20,
-                                  ),
-                                ),
-                          title: Text(appName),
-                          subtitle: Text(
-                            packageName,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                  : ListView(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      children: [
+                        if (_filteredPreconfigured.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                            child: Text(
+                              'Apps Preconfiguradas (Bancos y Pagos)',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.primary,
+                              ),
                             ),
                           ),
-                          trailing: const Icon(Icons.add),
-                          onTap: () => Navigator.pop(context, packageName),
-                        );
-                      },
+                          SizedBox(
+                            height: 100,
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              itemCount: _filteredPreconfigured.length,
+                              itemBuilder: (context, index) {
+                                final app = _filteredPreconfigured[index];
+                                final packageName = app['packageName']!;
+                                final appName = app['appName']!;
+                                final icon = _icons[packageName];
+                                return Container(
+                                  width: 85,
+                                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                                  child: InkWell(
+                                    onTap: () => Navigator.pop(context, packageName),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          icon != null
+                                              ? CircleAvatar(
+                                                  backgroundImage: MemoryImage(icon),
+                                                  radius: 24,
+                                                )
+                                              : CircleAvatar(
+                                                  radius: 24,
+                                                  child: const Icon(Icons.account_balance, size: 24),
+                                                ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            appName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            style: theme.textTheme.bodySmall?.copyWith(
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const Divider(height: 24),
+                        ],
+                        if (_filteredSystem.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                            child: Text(
+                              'Otras Apps del Dispositivo',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                          ..._filteredSystem.map((app) {
+                            final packageName = app['packageName']!;
+                            final appName = app['appName']!;
+                            final icon = _icons[packageName];
+                            return ListTile(
+                              leading: icon != null
+                                  ? CircleAvatar(
+                                      backgroundImage: MemoryImage(icon),
+                                      radius: 18,
+                                    )
+                                  : CircleAvatar(
+                                      radius: 18,
+                                      child: Icon(
+                                        Icons.apps,
+                                        color: theme.colorScheme.onSurfaceVariant,
+                                        size: 20,
+                                      ),
+                                    ),
+                              title: Text(appName),
+                              subtitle: Text(
+                                packageName,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              trailing: const Icon(Icons.add),
+                              onTap: () => Navigator.pop(context, packageName),
+                            );
+                          }),
+                        ],
+                        if (_filteredPreconfigured.isEmpty && _filteredSystem.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(32),
+                            child: Center(
+                              child: Text('No se encontraron aplicaciones.'),
+                            ),
+                          ),
+                      ],
                     ),
             ),
           ],
