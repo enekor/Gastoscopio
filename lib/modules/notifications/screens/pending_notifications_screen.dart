@@ -17,6 +17,7 @@ import 'package:cashly/theme/app_glass.dart';
 import 'package:cashly/theme/widgets/app_background.dart';
 import 'package:cashly/theme/widgets/glass_card.dart';
 import 'package:cashly/theme/widgets/primary_pill_button.dart';
+import 'package:cashly/modules/gastoscopio/widgets/tag_list.dart' show showTagPicker;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:cashly/modules/credit_card/logic/credit_card_service.dart';
@@ -276,28 +277,10 @@ class _PendingNotificationsScreenState
   /// tarjetas del mismo comercio que todavía no ha tocado.
   Future<void> _pickCategory(EditablePendingMovement target) async {
     final tags = getTagList(AppLocalizations.of(context).localeName);
-    final scheme = Theme.of(context).colorScheme;
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: scheme.surfaceContainerHigh,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: tags
-                .map(
-                  (t) => ActionChip(
-                    label: Text(t),
-                    onPressed: () => Navigator.pop(context, t),
-                  ),
-                )
-                .toList(),
-          ),
-        ),
-      ),
+    final selected = await showTagPicker(
+      context,
+      tags: tags,
+      selected: target.category,
     );
     if (selected == null || !mounted) return;
     final key = _merchantKeyOf(target);

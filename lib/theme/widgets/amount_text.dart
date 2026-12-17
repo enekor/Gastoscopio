@@ -31,14 +31,32 @@ class AmountText extends StatelessWidget {
       value = amount.abs();
       resolved = color ?? (isExpense! ? glass.expenseColor : glass.incomeColor);
     }
-    return Text(
-      '$prefix${formatMoney(context, value, currency)}',
-      style: TextStyle(
-        fontSize: fontSize,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
-        color: resolved,
-      ),
+    final style = TextStyle(
+      fontFamily: glass.monoFontFamily,
+      fontSize: fontSize,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.5,
+      color: resolved,
     );
+    final money = formatMoney(context, value, currency);
+
+    // Glyph: only the sign carries the accent, the figure stays neutral.
+    if (glass.tintSignOnly && prefix.isNotEmpty && color == null) {
+      return Text.rich(
+        TextSpan(
+          style: style.copyWith(color: scheme.onSurface),
+          children: [
+            TextSpan(
+              text: prefix,
+              style: TextStyle(
+                color: isExpense! ? glass.expenseColor : scheme.onSurface,
+              ),
+            ),
+            TextSpan(text: money),
+          ],
+        ),
+      );
+    }
+    return Text('$prefix$money', style: style);
   }
 }

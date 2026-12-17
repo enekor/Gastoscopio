@@ -10,6 +10,7 @@ import 'package:cashly/modules/gastoscopio/widgets/main_screen_widgets.dart';
 import 'package:cashly/modules/gastoscopio/widgets/movement_tile.dart';
 import 'package:cashly/common/tag_list.dart' show getTagList;
 import 'package:cashly/common/month_names.dart';
+import 'package:cashly/common/money_format.dart';
 import 'package:cashly/modules/gastoscopio/widgets/tag_list.dart';
 import 'package:flutter/material.dart';
 import 'package:cashly/l10n/app_localizations.dart';
@@ -19,6 +20,8 @@ import 'package:cashly/theme/app_glass.dart';
 import 'package:cashly/theme/widgets/glass_card.dart';
 import 'package:cashly/theme/widgets/app_segmented_control.dart';
 import 'package:cashly/theme/widgets/amount_text.dart';
+import 'package:cashly/theme/widgets/grouped_glass_list.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 class MovementsScreen extends StatefulWidget {
   final int year;
@@ -251,29 +254,37 @@ class _MovementsScreenState extends State<MovementsScreen>
                   ? filteredMovements
                   : filteredMovements.where((mov) => mov.day <= DateTime.now().day).toList();
 
-                final rows = _buildGroupedRows(_showingValues);
+                final groups = _groupByDay(_showingValues);
 
                 return SliverOpacity(
                   opacity: _listFadeAnimation.value,
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
-                        final row = rows[index];
-                        if (row.isHeader) {
-                          return _buildDayHeader(row.day!);
-                        }
-                        final movement = row.movement!;
-                        final isExpanded = _expandedItems[movement.id.toString()] ?? false;
-
+                        final group = groups[index];
                         return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _buildSwipeableMovementTile(
-                            movement: movement,
-                            isExpanded: isExpanded,
+                          padding: const EdgeInsets.only(bottom: 18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildDayHeader(group.day, group.movements),
+                              const SizedBox(height: 10),
+                              GroupedGlassList(
+                                children: [
+                                  for (final movement in group.movements)
+                                    _buildSwipeableMovementTile(
+                                      movement: movement,
+                                      isExpanded: _expandedItems[
+                                              movement.id.toString()] ??
+                                          false,
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
                         );
                       },
-                      childCount: rows.length,
+                      childCount: groups.length,
                     ),
                   ),
                 );
@@ -285,56 +296,94 @@ class _MovementsScreenState extends State<MovementsScreen>
     );
   }
 
-  /// Flattens the given movements into a list of rows (day headers + tiles),
-  /// grouped by day and ordered newest-day-first.
-  List<_MovementRow> _buildGroupedRows(List<MovementValue> movements) {
+  /// Groups the given movements by day, newest day first. Each group is
+  /// drawn as one glass panel under its day header.
+  List<_DayGroup> _groupByDay(List<MovementValue> movements) {
     final Map<int, List<MovementValue>> byDay = {};
     for (final movement in movements) {
       byDay.putIfAbsent(movement.day, () => []).add(movement);
     }
-
     final days = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
-
-    final List<_MovementRow> rows = [];
-    for (final day in days) {
-      rows.add(_MovementRow.header(day));
-      for (final movement in byDay[day]!) {
-        rows.add(_MovementRow.tile(movement));
-      }
-    }
-    return rows;
+    return [for (final day in days) _DayGroup(day, byDay[day]!)];
   }
 
-  Widget _buildDayHeader(int day) {
+  /// Day header: big day number (dot-matrix on Glyph), a TODAY / YESTERDAY
+  /// / month tag over the weekday, and the day's net total on the right.
+  Widget _buildDayHeader(int day, List<MovementValue> movements) {
+    final scheme = Theme.of(context).colorScheme;
     final glass = Theme.of(context).extension<AppGlass>()!;
+    final l = AppLocalizations.of(context);
+    final locale = l.localeName;
     final month = _financeService.currentMonth!.month;
     final year = _financeService.currentMonth!.year;
-    final monthName = monthFullNames(AppLocalizations.of(context)!)[month - 1];
 
     final date = DateTime(year, month, day);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
+    final isToday = date == today;
+    final isYesterday = date == today.subtract(const Duration(days: 1));
 
-    final dateLabel = '$day de $monthName';
-    String label;
-    if (date == today) {
-      label = '${AppLocalizations.of(context)!.today}, $dateLabel';
-    } else if (date == yesterday) {
-      label = '${AppLocalizations.of(context)!.yesterday}, $dateLabel';
-    } else {
-      label = dateLabel;
-    }
+    final tag = (isToday
+            ? l.today
+            : isYesterday
+                ? l.yesterday
+                : DateFormat.MMM(locale).format(date).replaceAll('.', ''))
+        .toUpperCase();
+    final weekday = DateFormat.EEEE(locale).format(date).toUpperCase();
+
+    final net = movements.fold<double>(
+      0,
+      (sum, m) => sum + (m.isExpense ? -m.amount.abs() : m.amount.abs()),
+    );
+    final total =
+        '${net < 0 ? '-' : '+'}${formatMoney(context, net.abs(), _moneda)}';
+
+    final dayStyle = glass.dotMatrix(fontSize: 38, color: scheme.onSurface) ??
+        TextStyle(
+          fontSize: 32,
+          height: 1,
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+        );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: glass.mutedText,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-        ),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text('$day', style: dayStyle),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tag,
+                  style: glass.capsLabel(
+                    fontSize: 10,
+                    weight: FontWeight.w700,
+                    color: isToday ? glass.expenseColor : scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  weekday,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: glass.capsLabel(fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            total,
+            style: TextStyle(
+              fontFamily: glass.monoFontFamily,
+              fontSize: 12,
+              color: glass.mutedText,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -874,40 +923,22 @@ class _MovementsScreenState extends State<MovementsScreen>
     }
   }
 
-  void _selectCategory(BuildContext context, Set<String> existingCategories) {
+  Future<void> _selectCategory(BuildContext context, Set<String> existingCategories) async {
     final locale = AppLocalizations.of(context).localeName;
     final localizedTags = getTagList(locale);
     final allCategories = {...existingCategories, ...localizedTags}.toList()
       ..sort((a, b) => a.compareTo(b));
 
-    showModalBottomSheet(
-      showDragHandle: true,
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (BuildContext context) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.5,
-          minChildSize: 0.3,
-          maxChildSize: 0.85,
-          builder: (context, scrollController) {
-            return TagList(
-              tags: allCategories,
-              context: context,
-              scrollController: scrollController,
-              onTagSelected: (tag) {
-                setState(() {
-                  _selectedCategory = tag;
-                });
-                Navigator.pop(context);
-              },
-              selectedCategory: _selectedCategory,
-            );
-          },
-        );
-      },
+    final selected = await showTagPicker(
+      context,
+      tags: allCategories,
+      selected: _selectedCategory,
+      showAllOption: true,
     );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _selectedCategory = selected == kAllTagsOption ? null : selected;
+    });
   }
 
   Future<void> _createNewMovement() async {
@@ -971,15 +1002,13 @@ class _MovementsScreenState extends State<MovementsScreen>
   Widget _buildSwipeableMovementTile({
     required MovementValue movement,
     required bool isExpanded,
+    bool showDay = false,
   }) {
     return Dismissible(
       key: Key('movement_swipe_${movement.id}'),
       direction: DismissDirection.endToStart,
-      background: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primary,
-          borderRadius: BorderRadius.circular(12),
-        ),
+      background: ColoredBox(
+        color: Theme.of(context).colorScheme.primary,
       ),
       secondaryBackground: _buildSwipeBackground(
         color: Theme.of(context).colorScheme.primary,
@@ -997,6 +1026,15 @@ class _MovementsScreenState extends State<MovementsScreen>
         movement: movement,
         isExpanded: isExpanded,
         currency: _moneda,
+        // Outside the day groups (future movements) the date is not implied.
+        subtitle: showDay
+            ? [
+                if (movement.category != null &&
+                    movement.category!.isNotEmpty)
+                  movement.category!,
+                '${movement.day}/${widget.month}',
+              ].join(' · ')
+            : null,
         onTap: () => _toggleMovementExpansion(movement.id!),
         expandedContent: _buildExpandedContent(context, movement),
       ),
@@ -1175,15 +1213,17 @@ class _MovementsScreenState extends State<MovementsScreen>
               onTap: () => setState(() => _expandedItems['future_movements'] = !isExpanded),
             ),
             if (isExpanded)
-              ListView.builder(
+              ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: values.length,
+                separatorBuilder: (context, index) => const GroupDivider(),
                 itemBuilder: (context, index) {
                   final movement = values[index];
                   return _buildSwipeableMovementTile(
                     movement: movement,
                     isExpanded: _expandedItems[movement.id.toString()] ?? false,
+                    showDay: true,
                   );
                 },
               ),
@@ -1202,45 +1242,28 @@ class _MovementsScreenState extends State<MovementsScreen>
     final allCategories = {...existingCategories, ...localizedTags}.toList()
       ..sort((a, b) => a.compareTo(b));
 
-    await showModalBottomSheet(
-      showDragHandle: true,
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (BuildContext context) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.5,
-          minChildSize: 0.3,
-          maxChildSize: 0.85,
-          builder: (context, scrollController) {
-            return TagList(
-              scrollController: scrollController,
-              tags: allCategories,
-              context: context,
-              onTagSelected: (tag) async {
-                final updated = movement.copyWith(category: tag);
-                showDialog(context: context, barrierDismissible: false, builder: (context) => Center(child: Loading(context)));
-                // El usuario corrigió el tag: se aprende para futuras
-                // clasificaciones, por descripción y por comercio de origen.
-                if (tag != movement.category) {
-                  final classification = ClassificationService();
-                  await classification.learnTag([
-                    classification.merchantKeyFor(
-                        movement.description, learningLocale),
-                    await classification.merchantKeyForMovement(movement.id),
-                  ], tag);
-                }
-                await _financeService.updateMovement(updated);
-                Navigator.pop(context);
-                Navigator.pop(context);
-              },
-              selectedCategory: movement.category,
-            );
-          },
-        );
-      },
+    final tag = await showTagPicker(
+      context,
+      tags: allCategories,
+      selected: movement.category,
     );
+    if (tag == null || !context.mounted) return;
+    final updated = movement.copyWith(category: tag);
+    showDialog(context: context, barrierDismissible: false, builder: (context) => Center(child: Loading(context)));
+    try {
+      // El usuario corrigió el tag: se aprende para futuras
+      // clasificaciones, por descripción y por comercio de origen.
+      if (tag != movement.category) {
+        final classification = ClassificationService();
+        await classification.learnTag([
+          classification.merchantKeyFor(movement.description, learningLocale),
+          await classification.merchantKeyForMovement(movement.id),
+        ], tag);
+      }
+      await _financeService.updateMovement(updated);
+    } finally {
+      if (context.mounted) Navigator.pop(context);
+    }
   }
 
   Future<void> _showDatePicker(BuildContext context, MovementValue movement) async {
@@ -1278,17 +1301,9 @@ class _MovementsScreenState extends State<MovementsScreen>
   }
 }
 
-/// A row in the grouped movements list: either a day header or a movement tile.
-class _MovementRow {
-  final bool isHeader;
-  final int? day;
-  final MovementValue? movement;
-
-  const _MovementRow.header(this.day)
-      : isHeader = true,
-        movement = null;
-
-  const _MovementRow.tile(this.movement)
-      : isHeader = false,
-        day = null;
+/// Movements of one day, drawn as a header plus one grouped glass panel.
+class _DayGroup {
+  final int day;
+  final List<MovementValue> movements;
+  const _DayGroup(this.day, this.movements);
 }
