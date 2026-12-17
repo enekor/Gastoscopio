@@ -21,6 +21,10 @@ class AppBackground extends StatelessWidget {
     // Ambient glows (frosted themes) are layered as nested paint-only
     // DecoratedBoxes so constraints still pass through untouched.
     Widget withGlows(Widget c) {
+      if (glass.dotGrid) {
+        // Painted behind the child; CustomPaint passes constraints through.
+        c = CustomPaint(painter: const _DotGridPainter(), child: c);
+      }
       for (final g in glass.ambientGlows.reversed) {
         c = DecoratedBox(decoration: BoxDecoration(gradient: g), child: c);
       }
@@ -58,4 +62,25 @@ class AppBackground extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Faint Glyph dot grid. Static, so it only repaints on resize.
+class _DotGridPainter extends CustomPainter {
+  const _DotGridPainter();
+
+  static const double _spacing = 14;
+  static const double _radius = 0.8;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0x12FFFFFF);
+    for (double y = _spacing / 2; y < size.height; y += _spacing) {
+      for (double x = _spacing / 2; x < size.width; x += _spacing) {
+        canvas.drawCircle(Offset(x, y), _radius, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotGridPainter oldDelegate) => false;
 }

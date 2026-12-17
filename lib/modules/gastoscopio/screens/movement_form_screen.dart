@@ -9,6 +9,7 @@ import 'package:cashly/theme/widgets/app_background.dart';
 import 'package:cashly/theme/widgets/app_segmented_control.dart';
 import 'package:cashly/theme/widgets/glass_card.dart';
 import 'package:cashly/theme/widgets/primary_pill_button.dart';
+import 'package:cashly/modules/gastoscopio/widgets/tag_list.dart' show showTagPicker;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cashly/l10n/app_localizations.dart';
@@ -151,28 +152,10 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
   Future<void> _pickCategory() async {
     final locale = AppLocalizations.of(context).localeName;
     final tags = getTagList(locale);
-    final scheme = Theme.of(context).colorScheme;
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: scheme.surfaceContainerHigh,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: tags
-                .map(
-                  (t) => ActionChip(
-                    label: Text(t),
-                    onPressed: () => Navigator.pop(context, t),
-                  ),
-                )
-                .toList(),
-          ),
-        ),
-      ),
+    final selected = await showTagPicker(
+      context,
+      tags: tags,
+      selected: _category,
     );
     if (selected != null) {
       setState(() {

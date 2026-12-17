@@ -45,7 +45,20 @@ const _localeCode = String.fromEnvironment(
 const _shotSize = Size(1080, 1920);
 const _devicePixelRatio = 2.625; // ~411x731 logical, a typical phone.
 const _statusBarHeight = 24.0;
-const _themeVariant = AppThemeVariant.etherealLedger;
+// Theme to render (storage value, e.g. 'monochrome_glyph'); defaults to the
+// Play Store theme.
+final _themeVariant = AppThemeVariant.fromStorage(
+  const String.fromEnvironment(
+    'SCREENSHOT_THEME',
+    defaultValue: 'ethereal_ledger',
+  ),
+);
+// Output folder; defaults to the Play Store screenshots folder (which is
+// wiped and regenerated), so pass another one for previews.
+const _outRoot = String.fromEnvironment(
+  'SCREENSHOT_OUT',
+  defaultValue: 'screenshots',
+);
 
 class _Shot {
   final String file;
@@ -131,7 +144,7 @@ void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   final demo = _localeCode == 'en' ? demoEn : demoEs;
   final copy = _copy[_localeCode]!;
-  final outDir = Directory('screenshots/$_localeCode');
+  final outDir = Directory('$_outRoot/$_localeCode');
   late Directory tmp;
 
   setUpAll(() async {
@@ -413,13 +426,17 @@ Future<void> _loadFonts() async {
   final sdkFonts =
       '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
 
-  // Note: assets/fonts/SpaceGrotesk-*.ttf are not valid font files (they are
-  // saved HTML pages), so they are not loaded; on a device that family falls
-  // back to the default font as well.
+  await family('Geist', [
+    rootBundle.load('assets/fonts/Geist-Regular.ttf'),
+    rootBundle.load('assets/fonts/Geist-Medium.ttf'),
+    rootBundle.load('assets/fonts/Geist-SemiBold.ttf'),
+    rootBundle.load('assets/fonts/Geist-Bold.ttf'),
+  ]);
   await family('Space Mono', [
     rootBundle.load('assets/fonts/SpaceMono-Regular.ttf'),
     rootBundle.load('assets/fonts/SpaceMono-Bold.ttf'),
   ]);
+  await family('Doto', [rootBundle.load('assets/fonts/Doto-Variable.ttf')]);
   await family('Roboto', [
     file('$sdkFonts/Roboto-Regular.ttf'),
     file('$sdkFonts/Roboto-Medium.ttf'),
