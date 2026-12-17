@@ -436,6 +436,7 @@ Future<void> _loadFonts() async {
     rootBundle.load('assets/fonts/SpaceMono-Regular.ttf'),
     rootBundle.load('assets/fonts/SpaceMono-Bold.ttf'),
   ]);
+  await family('Doto', [rootBundle.load('assets/fonts/Doto-Variable.ttf')]);
   await family('Roboto', [
     file('$sdkFonts/Roboto-Regular.ttf'),
     file('$sdkFonts/Roboto-Medium.ttf'),

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:cashly/common/money_format.dart';
-import 'package:cashly/common/tag_list.dart';
 import 'package:cashly/data/services/shared_preferences_service.dart';
 import 'package:cashly/data/services/sqlite_service.dart';
 import 'package:cashly/modules/gastoscopio/logic/finance_service.dart';
@@ -17,10 +16,14 @@ import 'package:cashly/modules/notifications/screens/pending_notifications_scree
 import 'package:cashly/theme/app_glass.dart';
 import 'package:cashly/theme/widgets/amount_text.dart';
 import 'package:cashly/theme/widgets/glass_card.dart';
+import 'package:cashly/theme/widgets/grouped_glass_list.dart';
+import 'package:cashly/theme/widgets/month_dots.dart';
+import 'package:cashly/modules/gastoscopio/widgets/category_icon.dart';
+import 'package:cashly/modules/gastoscopio/widgets/movement_tile.dart';
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:cashly/theme/widgets/section_header.dart';
 import 'package:cashly/theme/widgets/stat_tile.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:cashly/l10n/app_localizations.dart';
 
 class GastoscopioHomeScreen extends StatefulWidget {
@@ -274,30 +277,36 @@ class _GastoscopioHomeScreenState extends State<GastoscopioHomeScreen>
                 ? glass.expenseColor
                 : scheme.onSurface;
         final hint = _balanceHint(total, l);
+        final now = DateTime.now();
+        final showMonthDots =
+            widget.month == now.month && widget.year == now.year;
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
             children: [
               Text(
                 l.totalBalance.toUpperCase(),
-                style: TextStyle(
-                  color: glass.mutedText,
-                  fontSize: 13,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: glass.monoFontFamily != null
+                    ? glass.capsLabel(fontSize: 11).copyWith(letterSpacing: 3)
+                    : TextStyle(
+                        color: glass.mutedText,
+                        fontSize: 13,
+                        letterSpacing: 2,
+                        fontWeight: FontWeight.w600,
+                      ),
               ),
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: AmountText(
-                    amount: total,
-                    currency: _currency,
-                    fontSize: 72,
-                    color: color,
-                  ),
+                  child: _dotMatrixBalance(total, glass) ??
+                      AmountText(
+                        amount: total,
+                        currency: _currency,
+                        fontSize: 72,
+                        color: color,
+                      ),
                 ),
               ),
               if (hint != null) ...[
@@ -308,10 +317,50 @@ class _GastoscopioHomeScreenState extends State<GastoscopioHomeScreen>
                   style: TextStyle(color: glass.mutedText, fontSize: 13),
                 ),
               ],
+              if (showMonthDots) ...[
+                const SizedBox(height: 20),
+                MonthDots(
+                  day: now.day,
+                  daysInMonth: DateTime(now.year, now.month + 1, 0).day,
+                ),
+              ],
             ],
           ),
         );
       },
+    );
+  }
+
+  /// Glyph balance: signed figure in the dot-matrix face with the currency
+  /// symbol small and muted beside it. Null on themes without that face.
+  Widget? _dotMatrixBalance(double total, AppGlass glass) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = glass.dotMatrix(
+      fontSize: 56,
+      color: total < 0 ? glass.expenseColor : scheme.onSurface,
+    );
+    if (style == null) return null;
+    final locale = Localizations.maybeLocaleOf(context)?.toLanguageTag();
+    final figure =
+        NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: 2)
+            .format(total.abs());
+    final sign = total > 0 ? '+' : total < 0 ? '-' : '';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text('$sign$figure', style: style),
+        const SizedBox(width: 6),
+        Text(
+          _currency,
+          style: TextStyle(
+            fontFamily: glass.monoFontFamily,
+            fontSize: 22,
+            color: glass.mutedText,
+          ),
+        ),
+      ],
     );
   }
 
@@ -505,13 +554,16 @@ class _GastoscopioHomeScreenState extends State<GastoscopioHomeScreen>
           if (movements.isEmpty) {
             return _buildRecentEmptyState();
           }
-          return Column(
-            children: movements
-                .map((m) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _movementRow(m),
-                    ))
-                .toList(),
+          return GroupedGlassList(
+            children: [
+              for (final m in movements)
+                MovementRow(
+                  movement: m,
+                  currency: _currency,
+                  subtitle: _recentSubtitle(m),
+                  onTap: () => _editMovement(m),
+                ),
+            ],
           );
         },
       ),
@@ -564,85 +616,24 @@ class _GastoscopioHomeScreenState extends State<GastoscopioHomeScreen>
     }
   }
 
-  String _categoryIconPath(String? category) {
-    if (category == null || category.isEmpty) {
-      return 'assets/icons/miscellaneous.svg';
+  /// "Category · Today", "Category · Yesterday" or "Category · 3 dic".
+  String _recentSubtitle(MovementValue movement) {
+    final l = AppLocalizations.of(context);
+    final date = DateTime(widget.year, widget.month, movement.day);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final String when;
+    if (date == today) {
+      when = l.today;
+    } else if (date == today.subtract(const Duration(days: 1))) {
+      when = l.yesterday;
+    } else {
+      when = DateFormat.MMMd(l.localeName).format(date);
     }
-    try {
-      return getIconPath(category);
-    } catch (_) {
-      return 'assets/icons/miscellaneous.svg';
-    }
-  }
-
-  Widget _categoryIcon(String? category, {double size = 44}) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: size,
-      height: size,
-      padding: EdgeInsets.all(size / 4),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        shape: BoxShape.circle,
-      ),
-      child: SvgPicture.asset(
-        _categoryIconPath(category),
-        colorFilter: ColorFilter.mode(
-          scheme.onSurfaceVariant,
-          BlendMode.srcIn,
-        ),
-      ),
-    );
-  }
-
-  Widget _movementRow(MovementValue movement) {
-    final scheme = Theme.of(context).colorScheme;
-    return GlassCard(
-      padding: const EdgeInsets.all(14),
-      onTap: () => _editMovement(movement),
-      child: Row(
-        children: [
-          _categoryIcon(movement.category),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  movement.description,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: scheme.onSurface,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (movement.category != null &&
-                    movement.category!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    movement.category!,
-                    style: TextStyle(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          AmountText(
-            amount: movement.amount,
-            currency: _currency,
-            isExpense: movement.isExpense,
-            signed: true,
-            fontSize: 15,
-          ),
-        ],
-      ),
-    );
+    final category = movement.category;
+    return (category != null && category.isNotEmpty)
+        ? '$category · $when'
+        : when;
   }
 
   // ---------------------------------------------------------------------------
@@ -696,7 +687,7 @@ class _GastoscopioHomeScreenState extends State<GastoscopioHomeScreen>
     final glass = Theme.of(context).extension<AppGlass>()!;
     return Row(
       children: [
-        _categoryIcon(category, size: 36),
+        CategoryIcon(category: category, size: 36),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

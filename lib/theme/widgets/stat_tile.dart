@@ -38,8 +38,12 @@ class StatTile extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  label,
-                  style: TextStyle(color: glass.mutedText, fontSize: 13),
+                  glass.monoFontFamily != null ? label.toUpperCase() : label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: glass.monoFontFamily != null
+                      ? glass.capsLabel(fontSize: 10)
+                      : TextStyle(color: glass.mutedText, fontSize: 13),
                 ),
               ),
               if (onTap != null)
@@ -53,9 +57,11 @@ class StatTile extends StatelessWidget {
             child: Text(
               formatMoney(context, amount, currency),
               style: TextStyle(
+                fontFamily: glass.monoFontFamily,
                 color: scheme.onSurface,
-                fontSize: 20,
+                fontSize: glass.monoFontFamily != null ? 19 : 20,
                 fontWeight: FontWeight.w700,
+                letterSpacing: glass.monoFontFamily != null ? -0.5 : null,
               ),
             ),
           ),

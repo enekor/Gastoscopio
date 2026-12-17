@@ -115,3 +115,6 @@ flutter:
         - asset: assets/fonts/SpaceMono-Regular.ttf
         - asset: assets/fonts/SpaceMono-Bold.ttf
           weight: 700
+    - family: Doto
+      fonts:
+        - asset: assets/fonts/Doto-Variable.ttf

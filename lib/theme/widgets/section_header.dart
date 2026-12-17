@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cashly/theme/app_glass.dart';
 
 class SectionHeader extends StatelessWidget {
   final String title;
@@ -14,19 +15,27 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final glass = Theme.of(context).extension<AppGlass>()!;
+    final caps = glass.monoFontFamily != null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
-            child: Text(
-              title,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: scheme.onSurface,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(start: caps ? 4 : 0),
+              child: Text(
+                caps ? title.toUpperCase() : title,
+                overflow: TextOverflow.ellipsis,
+                // Glyph: small tracked monospaced caption instead of a title.
+                style: caps
+                    ? glass.capsLabel(weight: FontWeight.w700)
+                    : TextStyle(
+                        color: scheme.onSurface,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
               ),
             ),
           ),
